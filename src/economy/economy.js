@@ -4,6 +4,8 @@
 import { CONFIG } from "../data/config.js";
 import { S, events } from "../state/gameState.js";
 import { GEAR } from "../data/gearData.js";
+import { EQUIPMENT } from "../data/equipmentData.js";
+import { normalizeEquipment } from "../equipment/equipmentManager.js";
 import { LOCATIONS } from "../data/locationData.js";
 import { saveGame } from "../state/saveLoad.js";
 
@@ -181,4 +183,110 @@ export function unlockLocation(loc) {
   events.emit("toast", { msg: `${loc.name} unlocked!`, kind: "gold" });
   saveGame();
   return { ok: true };
+}
+
+
+/**
+ * New Vietnamese equipment system. The legacy gear API above remains active
+ * until the shop and fishing loop are migrated, so existing saves/UI keep
+ * working while new screens can use these ID-based helpers.
+ */
+export function getEquipmentEquipped() {
+  const equipment = normalizeEquipment(S.equipment);
+  S.equipment = equipment;
+  const { equipped } = equipment;
+  return {
+    rod: EQUIPMENT.rods.find((item) => item.id === equipped.rod),
+    line: EQUIPMENT.lines.find((item) => item.id === equipped.line),
+    hook: EQUIPMENT.hooks.find((item) => item.id === equipped.hook),
+    float: EQUIPMENT.floats.find((item) => item.id === equipped.float),
+    bait: EQUIPMENT.baits.find((item) => item.id === equipped.bait),
+  };
+}
+
+export function getEquipmentStats() {
+  const eq = getEquipmentEquipped();
+  return {
+    castMult: eq.rod.castMult,
+    rodPower: eq.rod.power,
+    rodFlex: eq.rod.flex,
+    rodSensitivity: eq.rod.sensitivity,
+    lineStrength: eq.line.strength,
+    hookHold: eq.hook.hold,
+    hookPower: eq.hook.hookPower,
+    floatSensitivity: eq.float.sensitivity,
+    floatDepth: S.equipment.floatDepth,
+    baitAttraction: eq.bait.attraction,
+    baitStock: S.equipment.baitStock[eq.bait.id] ?? 0,
+  };
+}
+
+export function equipEquipment(slot, itemId) {
+  const category = { rod: "rods", line: "lines", hook: "hooks", float: "floats" }[slot];
+  if (slot === "bait") {
+    const bait = EQUIPMENT.baits.find((item) => item.id === itemId);
+    if (!bait || (S.equipment.baitStock[itemId] ?? 0) <= 0) return false;
+    S.equipment.equipped.bait = itemId;
+  } else {
+    if (!category || !EQUIPMENT[category].some((item) => item.id === itemId)) return false;
+    if (!S.equipment.owned[category].includes(itemId)) return false;
+    S.equipment.equipped[slot] = itemId;
+  }
+  events.emit("equipment");
+  saveGame();
+  return true;
+}
+
+export function buyEquipment(category, itemId) {
+  if (!["rods", "lines", "hooks", "floats"].includes(category)) {
+    return { ok: false, reason: "Unknown equipment category" };
+  }
+  const item = EQUIPMENT[category].find((entry) => entry.id === itemId);
+  if (!item) return { ok: false, reason: "Unknown item" };
+  if (S.equipment.owned[category].includes(itemId)) return { ok: false, reason: "Already owned" };
+  if (S.profile.money < item.price) return { ok: false, reason: "Not enough money" };
+
+  S.profile.money -= item.price;
+  S.equipment.owned[category].push(itemId);
+  const slot = { rods: "rod", lines: "line", hooks: "hook", floats: "float" }[category];
+  S.equipment.equipped[slot] = itemId;
+  emitMoney(-item.price);
+  events.emit("equipment");
+  saveGame();
+  return { ok: true, item };
+}
+
+export function buyBait(baitId, quantity = 1) {
+  const bait = EQUIPMENT.baits.find((item) => item.id === baitId);
+  const count = Math.floor(Number(quantity));
+  if (!bait || !Number.isFinite(count) || count < 1 || count > 999) {
+    return { ok: false, reason: "Invalid bait or quantity" };
+  }
+  const total = bait.price * count;
+  if (S.profile.money < total) return { ok: false, reason: "Not enough money" };
+  S.profile.money -= total;
+  S.equipment.baitStock[baitId] = (S.equipment.baitStock[baitId] ?? 0) + count;
+  emitMoney(-total);
+  events.emit("equipment");
+  saveGame();
+  return { ok: true, item: bait, quantity: count, total };
+}
+
+export function consumeEquippedBait() {
+  const baitId = S.equipment.equipped.bait;
+  const stock = S.equipment.baitStock[baitId] ?? 0;
+  if (stock <= 0) return false;
+  S.equipment.baitStock[baitId] = stock - 1;
+  events.emit("equipment");
+  saveGame();
+  return true;
+}
+
+export function setFloatDepth(depth) {
+  const value = Number(depth);
+  if (!Number.isFinite(value)) return false;
+  S.equipment.floatDepth = Math.min(10, Math.max(0.2, value));
+  events.emit("equipment");
+  saveGame();
+  return true;
 }
