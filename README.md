@@ -38,16 +38,17 @@ Safari 16.4+). The only network request is the Three.js CDN fetch on first load.
 | Shop / Map / Journal | **B** / **M** / **J** (or the HUD buttons, while idle) |
 | Pause | **Esc** |
 
-**The loop:** cast → wait → hook → win the tension fight → earn cash & XP →
-sell fish at the Shop → upgrade rod/reel/line/bait → unlock River Bend, the
-Coastal Pier and the Deep Ocean → complete all 21 species in the Journal.
+**The loop:** cast with bait → wait for a bite → hook → manage line tension and
+fish stamina → land the fish → sell it → upgrade your rod, line, hook and float.
+The Vietnamese build currently features Ao Sen, Hồ Lau and Đầm Sương with 8
+local freshwater species.
 
 Tips:
 
 - Long casts reach **deep water**, where rarer, bigger fish live.
 - **Time of day matters** — salmon rise at dawn, swordfish only at night. The
   in-game day lasts 8 real minutes.
-- Cloudy weather speeds up bites and nudges rare spawns.
+- Weather, time of day, bait attraction, float depth and pond density all affect bite timing and species chances.
 - Watch the tension bar: reel in bursts, rest to recover, and never reel
   through a surge. Fish tire over time — outlast them.
 - Progress (money, level, gear, locations, journal, time of day) saves to
