@@ -3,6 +3,7 @@
 
 import { EventBus } from "../utils/utils.js";
 import { CONFIG } from "../data/config.js";
+import { createDefaultEquipment } from "../equipment/equipmentManager.js";
 
 export const events = new EventBus();
 
@@ -55,16 +56,18 @@ export const machine = new StateMachine();
 
 export function createDefaultState() {
   return {
-    version: 1,
+    version: 2,
     profile: {
       money: CONFIG.economy.startMoney,
       xp: 0,
       level: 1,
     },
+    // Legacy gear remains temporarily for compatibility with the existing shop UI.
     gear: {
       owned: { rods: [0], reels: [0], lines: [0], baits: [0] },
       equipped: { rods: 0, reels: 0, lines: 0, baits: 0 },
     },
+    equipment: createDefaultEquipment(),
     world: {
       current: "lake",
       unlocked: ["lake"],
