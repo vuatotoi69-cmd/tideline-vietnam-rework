@@ -40,10 +40,12 @@ export class BiteSystem {
   }
 
   cancel() {
+    const wasWaiting = this.state === "waiting";
     this.state = "idle";
     this.fish = null;
     this.castEnv = null;
     this.bobber.setDip(0);
+    return wasWaiting;
   }
 
   /** Player pressed during the window. Returns the hooked fish or null. */
