@@ -50,6 +50,7 @@ const bite = new BiteSystem(
     hours: gclock.hours,
     weather: S.world.weather,
     bait: economy.getStats().bait,
+    equipment: economy.getEquipmentStats(),
   }),
   bobber
 );
@@ -201,7 +202,7 @@ machine.register(Phase.REELING, {
   enter({ fish }) {
     bobber.hide();
     hud.showReel(true, fish);
-    fight.start(fish, lastBobberPos.clone(), env.playerSpot, economy.getStats());
+    fight.start(fish, lastBobberPos.clone(), env.playerSpot, economy.getEquipmentStats());
     fight.setReeling(inputHeld);
     rig.setFocus(fight.fishPoint);
     audio.play("hook");
@@ -358,6 +359,11 @@ function pressUp() {
   switch (machine.current) {
     case Phase.CHARGING: {
       const power = casting.endCharge();
+      if (!economy.consumeEquippedBait()) {
+        hud.toast("Hết mồi đang chọn — hãy mua hoặc chọn loại mồi khác.", "warn");
+        machine.set(Phase.IDLE);
+        break;
+      }
       const { origin, velocity } = casting.computeLaunch(power, economy.getEquipmentStats().castMult);
       bobber.launch(origin, velocity, env.playerSpot);
       machine.set(Phase.FLYING);
