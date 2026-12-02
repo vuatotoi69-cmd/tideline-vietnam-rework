@@ -4,6 +4,7 @@
 import { CONFIG } from "../data/config.js";
 import { S, createDefaultState, assignState, events } from "./gameState.js";
 import { deepMerge } from "../utils/utils.js";
+import { migrateLegacyEquipment, normalizeEquipment } from "../equipment/equipmentManager.js";
 
 let storageOk = true;
 try {
@@ -42,7 +43,13 @@ export function loadGame() {
     if (!raw) return false;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return false;
-    assignState(deepMerge(createDefaultState(), parsed));
+    const merged = deepMerge(createDefaultState(), parsed);
+    // Preserve old gear for legacy UI while preparing the new five-slot schema.
+    merged.equipment = parsed.equipment
+      ? normalizeEquipment(parsed.equipment)
+      : migrateLegacyEquipment(parsed.gear);
+    merged.version = 2;
+    assignState(merged);
     return true;
   } catch {
     return false;
