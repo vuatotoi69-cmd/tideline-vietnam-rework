@@ -80,18 +80,23 @@ export function rollFish(ctx) {
       heft: sp.fight.heft,
       stamina: sp.fight.stamina,
     },
-    hookWindow: CONFIG.bite.hookWindowBase * rarity.hookMult,
+    hookWindow: 0.60 + 0.28 * (ctx.equipment?.floatSensitivity ?? 1),
     stars: rarity.stars,
   };
 }
 
-/** Seconds until the next bite. The detailed Vietnamese wait formula is wired
- * in the next gameplay slice; this retains the current safe timing envelope. */
+/** Prototype wait formula: 90 × bait × weather × activity × depth ÷ density × variance. */
 export function rollBiteWait(ctx) {
-  let wait = randRange(CONFIG.bite.waitMin, CONFIG.bite.waitMax);
-  wait *= ctx.bait.biteSpeed;
-  wait /= ctx.location.biteMult;
-  if (ctx.weather === "cloudy") wait /= CONFIG.weather.cloudyBiteMult;
-  if (ctx.zone === "deep") wait *= CONFIG.bite.deepWaitMult;
-  return clamp(wait, 2, 25);
+  const attraction = ctx.equipment?.baitAttraction ?? ctx.bait?.attraction ?? 1;
+  const baitM = 1.25 - 0.15 * attraction;
+  const weatherM = ({ sunny: 1, clear: 1, cloudy: 0.92, rain: 0.82, thunderstorm: 1.25 })[ctx.weather] ?? 1;
+  const hour = ((ctx.hours % 24) + 24) % 24;
+  const active = hour >= 5 && hour < 20;
+  const activityM = active ? 0.8 : 1.35;
+  const targetDepth = ctx.location?.depthM ?? 2;
+  const depth = ctx.equipment?.floatDepth ?? 1;
+  const depthM = 1 + Math.abs(depth - targetDepth) * 0.12;
+  const density = ctx.location?.biteMult ?? 1;
+  const randomM = randRange(0.85, 1.15);
+  return clamp(90 * baitM * weatherM * activityM * depthM / density * randomM, 12, 240);
 }
