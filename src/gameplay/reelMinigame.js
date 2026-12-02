@@ -38,7 +38,11 @@ export class ReelFight {
     this.t = 0;
     this.reeling = false;
     this.tension = CONFIG.reel.startTension;
-    this.progress = CONFIG.reel.startProgress;
+    this.stamina = 100;
+    this.progress = 0;
+    this.snapTimer = 0;
+    this.slackTimer = 0;
+    this.landingTimer = null;
 
     const dx = startPos.x - playerSpot.x;
     const dz = startPos.z - playerSpot.z;
@@ -49,7 +53,7 @@ export class ReelFight {
     this.fishPoint.y = WATER_Y;
 
     this.surgeState = "calm"; // calm | telegraph | active
-    this.surgeTimer = randRange(...fish.fight.surgeEvery) * 0.7; // first surge comes a bit early
+    this.surgeTimer = 7 * 0.7; // first surge comes a little earlier
     this.surgeT = 0;
     this.splashTimer = 0;
 
@@ -76,18 +80,17 @@ export class ReelFight {
   }
 
   get tired() {
-    return this.t > this.fish.fight.stamina;
+    return this.stamina <= 0;
   }
 
   // ---------- surge cycle ----------
 
   updateSurge(dt) {
-    const f = this.fish.fight;
     if (this.surgeState === "calm") {
       this.surgeTimer -= dt;
       if (this.surgeTimer <= 0) {
         this.surgeState = "telegraph";
-        this.surgeT = CONFIG.reel.telegraphTime;
+        this.surgeT = 0.8;
         this.audio.play("surgeWarn");
         this.tryJump();
       }
@@ -95,14 +98,13 @@ export class ReelFight {
       this.surgeT -= dt;
       if (this.surgeT <= 0) {
         this.surgeState = "active";
-        this.surgeT = randRange(...CONFIG.reel.surgeDuration);
+        this.surgeT = 1.6;
       }
     } else if (this.surgeState === "active") {
       this.surgeT -= dt;
       if (this.surgeT <= 0) {
         this.surgeState = "calm";
-        const spacing = this.tired ? CONFIG.reel.tiredSurgeSpacing : 1;
-        this.surgeTimer = randRange(...f.surgeEvery) * spacing;
+        this.surgeTimer = 5.4;
       }
     }
   }
@@ -140,63 +142,64 @@ export class ReelFight {
 
   update(dt) {
     if (!this.active) return;
-
     if (this.phase === "landing") {
       this.updateLanding(dt);
       return;
     }
 
-    const R = CONFIG.reel;
-    const f = this.fish.fight;
+    const { lineStrength = 1, rodPower = 1, rodFlex = 1, hookHold = 1 } = this.stats;
+    const fishStrength = this.fish.fight.strength;
     this.t += dt;
-
-    const strength = f.strength * (this.tired ? R.tiredStrengthMult : 1);
-    const { reelSpeed, lineStrength, control } = this.stats;
-
     this.updateSurge(dt);
     this.updateJump(dt);
     const surging = this.surgeState === "active";
 
-    if (this.reeling) {
-      // rod control tames how vicious a surge is allowed to get
-      const surgeMult = surging ? 1 + (R.surgeReelMult - 1) / control : 1;
-      this.tension += dt * R.tensionGain * strength * surgeMult / lineStrength;
-      this.progress += dt * (R.reelRate * reelSpeed / f.heft) * (surging ? 0.55 : 1);
-    } else {
-      this.tension -= dt * R.tensionRecover * (surging ? 0.45 : 1);
-      if (surging) this.tension += dt * R.surgeRestGain * strength / lineStrength;
-      this.progress -= dt * R.escapeRate * strength * (surging ? 1.5 : 0.9);
-    }
+    // Prototype tension equation: pulling builds load; relaxing releases it.
+    const tensionDelta = (this.reeling ? 18 : -24)
+      + (surging ? fishStrength * 13 / Math.max(0.25, lineStrength) : 0)
+      - rodFlex * 3;
+    this.tension += tensionDelta * dt;
 
-    // fail states checked on raw values before clamping for display
-    if (this.tension >= 100) {
+    if (this.tension > 100) this.snapTimer += dt;
+    else this.snapTimer = 0;
+    if (this.snapTimer >= 0.45) {
       const fish = this.fish;
       this.end();
       events.emit("fight:snap", { fish });
       return;
     }
-    if (this.progress <= 0 && this.t > R.escapeGraceTime) {
+
+    if (surging && this.tension < 10) this.slackTimer += dt;
+    else this.slackTimer = Math.max(0, this.slackTimer - dt * 0.5);
+    if (this.slackTimer >= 2.5) {
       const fish = this.fish;
       this.end();
-      events.emit("fight:escape", { fish, reason: "It slipped the hook and swam off..." });
+      events.emit("fight:escape", { fish, reason: "Dây bị chùng quá lâu, cá đã tuột mất!" });
       return;
     }
-    if (this.t > R.maxFightTime) {
+
+    if (this.reeling && this.tension >= 25 && this.tension <= 78) {
+      this.stamina = Math.max(0, this.stamina - (2 * rodPower + 0.5 * hookHold) * dt);
+    }
+    this.tension = clamp(this.tension, 0, 120);
+    this.progress = 100 - this.stamina;
+
+    if (this.stamina <= 0) {
+      this.landingTimer = (this.landingTimer ?? 2.5) - dt;
+      if (this.landingTimer <= 0) {
+        this.beginLanding();
+        return;
+      }
+    }
+
+    if (this.t > CONFIG.reel.maxFightTime * 2.5) {
       const fish = this.fish;
       this.end();
-      events.emit("fight:escape", { fish, reason: "It outlasted you and shook free..." });
+      events.emit("fight:escape", { fish, reason: "Cá đã vùng thoát sau một hồi giằng co!" });
       return;
     }
 
-    this.tension = clamp(this.tension, 0, 100);
-
-    if (this.progress >= 100) {
-      this.beginLanding();
-      return;
-    }
-
-    // fight point wanders around the player and closes in with progress
-    const dist = lerp(this.startDist, R.minFishDist, this.progress / 100);
+    const dist = lerp(this.startDist, CONFIG.reel.minFishDist, this.progress / 100);
     this.angle += Math.sin(this.t * 0.7) * this.angleDrift * dt;
     if (surging) this.angle += Math.sin(this.t * 6) * 1.1 * dt;
     this.fishPoint.set(
@@ -214,7 +217,8 @@ export class ReelFight {
 
     events.emit("fight:update", {
       tension: this.tension,
-      progress: clamp(this.progress, 0, 100),
+      progress: this.progress,
+      stamina: this.stamina,
       surge: this.surgeState,
       time: this.t,
     });
