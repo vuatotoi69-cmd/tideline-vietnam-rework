@@ -22,14 +22,16 @@ export function getEquipped() {
 
 /** Flattened gameplay modifiers from the currently equipped gear. */
 export function getStats() {
-  const eq = getEquipped();
+  const eq = getEquipmentStats();
+  const legacy = getEquipped();
   return {
-    castMult: eq.rod.castMult,
-    control: eq.rod.control,
-    reelSpeed: eq.reel.speed,
-    lineStrength: eq.line.strength,
-    biteSpeed: eq.bait.biteSpeed,
-    bait: eq.bait,
+    castMult: eq.castMult,
+    control: eq.rodFlex,
+    reelSpeed: eq.rodPower,
+    lineStrength: eq.lineStrength,
+    biteSpeed: 1,
+    bait: { id: S.equipment.equipped.bait, attraction: eq.baitAttraction, biteSpeed: 1 },
+    ...eq,
   };
 }
 
