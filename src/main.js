@@ -219,7 +219,7 @@ machine.register(Phase.CATCH, {});
 
 machine.register(Phase.RETRIEVING, {
   enter() {
-    bite.cancel();
+    if (bite.cancel()) economy.refundEquippedBait();
     bobber.startRetrieve();
   },
 });
