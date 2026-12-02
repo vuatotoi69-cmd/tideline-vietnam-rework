@@ -178,8 +178,8 @@ export class HUD {
       this.setPrompt("Got it!");
       return;
     }
-    this.tensionFill.style.width = `${tension}%`;
-    this.progressFill.style.width = `${progress}%`;
+    this.tensionFill.style.width = `${clamp(tension, 0, 100)}%`;
+    this.progressFill.style.width = `${clamp(progress, 0, 100)}%`;
     this.vignette.classList.toggle("tension-danger", tension > 75);
     if (surge === "telegraph") {
       this.surgeBanner.textContent = "IT'S ABOUT TO SURGE...";
