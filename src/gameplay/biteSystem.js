@@ -28,6 +28,7 @@ export class BiteSystem {
   begin(zone) {
     const env = this.getEnv();
     this.zone = zone;
+    this.castEnv = { ...env };
     this.wait = rollBiteWait({ ...env, zone });
     this.t = 0;
     this.fish = null;
@@ -41,6 +42,7 @@ export class BiteSystem {
   cancel() {
     this.state = "idle";
     this.fish = null;
+    this.castEnv = null;
     this.bobber.setDip(0);
   }
 
@@ -70,7 +72,7 @@ export class BiteSystem {
       }
 
       if (this.t >= this.wait) {
-        const env = this.getEnv();
+        const env = this.castEnv ?? this.getEnv();
         this.fish = rollFish({ ...env, zone: this.zone });
         this.windowT = this.fish.hookWindow;
         this.state = "window";
