@@ -2,7 +2,7 @@
 // indicator, zone hint, toasts. Mostly event-driven off the shared bus.
 
 import { S, events, Phase } from "../state/gameState.js";
-import { xpToNext, getEquipped, inventoryValue } from "../economy/economy.js";
+import { xpToNext, getEquipmentEquipped, inventoryValue } from "../economy/economy.js";
 import { LOCATION_BY_ID } from "../data/locationData.js";
 import { formatMoney, hourToClock, clamp } from "../utils/utils.js";
 
@@ -66,6 +66,7 @@ export class HUD {
     events.on("journal:new", () => this.toast("New species logged in the Journal!", "success"));
     events.on("inventory", () => this.updateBag());
     events.on("gear", () => this.updateGear());
+    events.on("equipment", () => this.updateGear());
     events.on("weather", ({ weather }) => {
       this.weather.textContent = weather === "cloudy" ? "Cloudy" : "Clear";
     });
@@ -113,9 +114,9 @@ export class HUD {
   }
 
   updateGear() {
-    const eq = getEquipped();
+    const eq = getEquipmentEquipped();
     this.rodChip.querySelector(".gear-name").textContent = eq.rod.name;
-    this.baitChip.querySelector(".gear-name").textContent = eq.bait.name;
+    this.baitChip.querySelector(".gear-name").textContent = `${eq.bait.name} (${S.equipment.baitStock[eq.bait.id] ?? 0})`;
   }
 
   updateBag() {
