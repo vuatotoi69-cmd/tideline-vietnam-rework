@@ -322,10 +322,10 @@ events.on("fight:landed", ({ fish }) => {
   catchCard.show(fish, result, () => machine.set(Phase.IDLE));
 });
 
-events.on("gear", () => {
-  casting.castMult = economy.getStats().castMult;
+events.on("equipment", () => {
+  casting.castMult = economy.getEquipmentStats().castMult;
 });
-casting.castMult = economy.getStats().castMult;
+casting.castMult = economy.getEquipmentStats().castMult;
 
 // ---------------------------------------------------------------------------
 // input
@@ -358,7 +358,7 @@ function pressUp() {
   switch (machine.current) {
     case Phase.CHARGING: {
       const power = casting.endCharge();
-      const { origin, velocity } = casting.computeLaunch(power, economy.getStats().castMult);
+      const { origin, velocity } = casting.computeLaunch(power, economy.getEquipmentStats().castMult);
       bobber.launch(origin, velocity, env.playerSpot);
       machine.set(Phase.FLYING);
       break;
