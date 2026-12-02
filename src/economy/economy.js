@@ -274,6 +274,14 @@ export function buyBait(baitId, quantity = 1) {
   return { ok: true, item: bait, quantity: count, total };
 }
 
+export function refundEquippedBait() {
+  const baitId = S.equipment.equipped.bait;
+  S.equipment.baitStock[baitId] = (S.equipment.baitStock[baitId] ?? 0) + 1;
+  events.emit("equipment");
+  saveGame();
+  return true;
+}
+
 export function consumeEquippedBait() {
   const baitId = S.equipment.equipped.bait;
   const stock = S.equipment.baitStock[baitId] ?? 0;
